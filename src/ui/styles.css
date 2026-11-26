@@ -1,0 +1,675 @@
+:root {
+  --bg-glass: rgba(11, 18, 34, 0.84);
+  --border-glass: rgba(148, 163, 184, 0.24);
+  --text-main: #f8fafc;
+  --text-dim: #94a3b8;
+  --accent: #38bdf8;
+  --green: #16a34a;
+  --amber: #d97706;
+  --red: #dc2626;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b1320;
+  color: var(--text-main);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+#gl-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Top Glass HUD */
+.top-hud {
+  position: fixed;
+  top: 8px;
+  left: 10px;
+  right: 10px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: nowrap;
+  pointer-events: none;
+}
+
+.top-hud > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-glass);
+  border-radius: 12px;
+  padding: 4px 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.pill-btn,
+.icon-btn,
+.mini-btn,
+.speed-btn,
+.pedal-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(30, 41, 59, 0.9);
+  color: var(--text-main);
+  font-weight: 700;
+  font-size: 11.5px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.pill-btn:hover,
+.icon-btn:hover,
+.mini-btn:hover {
+  background: rgba(51, 65, 85, 0.96);
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.pill-btn:active {
+  transform: scale(0.97);
+}
+
+.pill-btn.primary {
+  background: #0369a1;
+  border-color: #38bdf8;
+}
+
+.pill-btn.drive-btn {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  border-color: #4ade80;
+  padding: 7px 16px;
+}
+
+.pill-btn.drive-btn.running {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  border-color: #f87171;
+}
+
+.pill-btn.amber {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  border-color: #fbbf24;
+}
+
+.pill-btn.danger {
+  background: #dc2626;
+  border-color: #fca5a5;
+}
+
+.pill-btn.xr-btn {
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  border-color: #a5b4fc;
+}
+
+.pill-btn.seg.active {
+  background: #0284c7;
+  border-color: #7dd3fc;
+}
+
+.icon-btn {
+  padding: 7px 10px;
+  min-width: 34px;
+}
+
+.budget-chip,
+.stress-chip {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  line-height: 1.15;
+}
+
+.budget-chip .label,
+.stress-chip .label {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+
+.budget-chip #hud-budget,
+.stress-chip #hud-stress {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.budget-chip.over #hud-budget {
+  color: #f87171;
+}
+
+/* Ergonomic Pop-Up Handheld Tablet Dock (Positioned cleanly at bottom so real 3D bridge towers above windshield!) */
+.tablet-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 58px;
+  transform: translateX(-50%);
+  width: min(565px, 90vw);
+  z-index: 15;
+  background: #141e30;
+  border: 4px solid #334155;
+  border-radius: 16px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.62), 0 0 0 2px #f97316;
+  overflow: hidden;
+  transition: width 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
+}
+
+.tablet-dock.expanded {
+  width: min(860px, 95vw);
+}
+
+.tablet-dock.minimized {
+  transform: translate(-50%, calc(100% + 75px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tablet-dock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  background: #0c1424;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.tablet-dock-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.mini-btn {
+  padding: 3px 8px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+
+.tablet-screen-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1024 / 680;
+  background: #0f172a;
+}
+
+#tablet-mirror {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.tablet-drone-pip {
+  position: absolute;
+  top: 15.8%;
+  right: 2.8%;
+  width: 30%;
+  height: 25.5%;
+  border: 2px solid #38bdf8;
+  border-radius: 6px;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+}
+
+.tablet-drone-pip.fullscreen {
+  top: 15%;
+  left: 3%;
+  right: 3%;
+  width: 94%;
+  height: 67%;
+}
+
+/* Bottom Follow-Me Drone & Driving Control Strip */
+.control-strip {
+  position: fixed;
+  bottom: 8px;
+  left: 12px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-glass);
+  border-radius: 14px;
+  padding: 6px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.strip-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.strip-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.compact-select {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.toggle-chip,
+.slider-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.slider-chip input[type='range'] {
+  width: 68px;
+  accent-color: #38bdf8;
+}
+
+.speed-pills {
+  display: inline-flex;
+  background: #0f172a;
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.speed-btn {
+  padding: 3px 7px;
+  font-size: 11px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+}
+
+.speed-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.pedal-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.pedal-btn.go {
+  background: #16a34a;
+}
+.pedal-btn.warn {
+  background: #d97706;
+}
+
+/* Drone FPV VR Goggles Bezel Overlay */
+.goggles-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.goggles-vignette {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 110px 38px rgba(4, 9, 20, 0.88);
+  border: 6px solid rgba(56, 189, 248, 0.35);
+  border-radius: 26px;
+}
+
+.goggles-topbar {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(6, 15, 30, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  border-radius: 999px;
+  padding: 5px 14px;
+  pointer-events: auto;
+}
+
+.goggles-badge {
+  font-weight: 800;
+  font-size: 12px;
+  color: #38bdf8;
+  letter-spacing: 0.05em;
+}
+
+.goggles-telemetry {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  color: #fef08a;
+}
+
+.goggles-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 26px;
+  font-weight: 300;
+  color: rgba(56, 189, 248, 0.65);
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+}
+
+/* Non-blocking Outcome Banner (positioned top-right so you can keep watching the collapse live!) */
+.outcome-banner {
+  position: fixed;
+  top: 74px;
+  right: 16px;
+  z-index: 25;
+  max-width: 360px;
+}
+
+.outcome-card {
+  background: rgba(11, 19, 36, 0.94);
+  backdrop-filter: blur(14px);
+  border: 2px solid #22c55e;
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+
+.outcome-card.failed {
+  border-color: #ef4444;
+}
+
+.outcome-stars {
+  font-size: 28px;
+  letter-spacing: 6px;
+  color: #facc15;
+  margin-bottom: 4px;
+}
+
+.outcome-card h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.outcome-card p {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.outcome-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  top: 102px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid #38bdf8;
+  color: #f8fafc;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12.5px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+/* Modals */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(4, 8, 18, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-panel {
+  width: min(640px, 95vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #0f172a;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+
+.modal-panel.wide {
+  width: min(920px, 96vw);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.modal-head-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.modal-sub {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.world-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.world-tab {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: #1e293b;
+  color: #e2e8f0;
+  font-weight: 700;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.world-tab.active {
+  background: #0284c7;
+  border-color: #7dd3fc;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 10px;
+}
+
+.level-card {
+  background: #1e293b;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text-main);
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.level-card:hover {
+  transform: translateY(-2px);
+  border-color: #38bdf8;
+}
+
+.level-card.active {
+  border-color: #22c55e;
+  background: #162a3d;
+}
+
+.level-card .lc-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.level-card .lc-stars {
+  letter-spacing: 2px;
+}
+
+.level-card .star-on {
+  color: #facc15;
+}
+
+.level-card .star-off {
+  color: #334155;
+}
+
+.level-card .lc-name {
+  font-size: 14px;
+  font-weight: 800;
+  margin: 4px 0 2px;
+}
+
+.level-card .lc-sub {
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.solver-audit-box {
+  background: #09111f;
+  border: 1px solid #1e3a5f;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin-bottom: 14px;
+  white-space: pre-wrap;
+}
+
+.solver-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sandbox-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.sandbox-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.sandbox-form input[type='text'],
+.sandbox-form input[type='number'],
+.sandbox-form select {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.sandbox-form .inline-chk {
+  flex-direction: row;
+  align-items: center;
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.help-grid h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: #38bdf8;
+}
+
+.help-grid ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+
+@media (max-width: 780px) {
+  .tablet-dock {
+    bottom: 94px;
+    width: 96vw;
+  }
+  .control-strip {
+    padding: 5px 8px;
+  }
+}

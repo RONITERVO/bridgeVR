@@ -1,0 +1,32 @@
+{
+  "name": "bridge-vr",
+  "version": "1.0.0",
+  "description": "Bridge VR — Sit in your vehicle cockpit, design bridges on a handheld CAD tablet, scout with a live FPV drone & VR goggles, run real FEM structural analysis, and drive across 50 levels in Quest 3 WebXR and desktop.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4175",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4175 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify:levels": "tsx scripts/verify-levels.ts",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm test && npm run verify:levels && npm run build"
+  },
+  "dependencies": {
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.15.0",
+    "@types/three": "^0.175.0",
+    "iwer": "^2.1.1",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Bridge VR — Cockpit & Drone Structural Builder (Quest 3 WebXR)</title>
+    <meta
+      name="description"
+      content="Sit inside your vehicle in front of the canyon, play the classic touchscreen bridge builder on your handheld tablet as the full-scale 3D bridge constructs outside your windshield, scout with an FPV drone & VR glasses, run real FEM structural analysis, and drive across 50 levels."
+    />
+    <meta name="theme-color" content="#0ea5e9" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+  </head>
+  <body>
+    <canvas id="gl-canvas"></canvas>
+
+    <!-- Stylized FPV Drone VR Goggles Overlay Frame (visible when putting on Drone VR Glasses on desktop!) -->
+    <div id="goggles-hud" class="goggles-hud hidden" aria-hidden="true">
+      <div class="goggles-vignette"></div>
+      <div class="goggles-topbar">
+        <span class="goggles-badge">🥽 DRONE VR GOGGLES — LIVE 3D STEREO FPV</span>
+        <span id="goggles-telemetry" class="goggles-telemetry">ALT 8.2m • FOLLOW-ME: SIDE</span>
+        <button id="btn-remove-goggles" class="pill-btn danger">Take Off Goggles (G)</button>
+      </div>
+      <div class="goggles-crosshair">+</div>
+    </div>
+
+    <!-- Top Compact Glass HUD Bar -->
+    <header id="top-hud" class="top-hud">
+      <div class="hud-left">
+        <button id="btn-levels" class="pill-btn primary" title="Open 50-Level World Map">
+          🗺️ <span id="hud-level-title">1-1 First Crossing</span>
+        </button>
+        <div class="budget-chip" id="hud-budget-chip">
+          <span class="label">BUDGET</span>
+          <span id="hud-budget">$0 / $9,000</span>
+        </div>
+        <div class="stress-chip" id="hud-stress-chip">
+          <span class="label">STRESS</span>
+          <span id="hud-stress">0%</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <button id="btn-drive" class="pill-btn drive-btn">▶ DRIVE / TEST</button>
+        <button id="btn-solver" class="pill-btn amber">⚡ FERS SOLVER</button>
+        <button id="btn-toggle-tablet" class="pill-btn" title="Pop up or dock the touchscreen Bridge Builder Tablet (T)">
+          📱 TABLET
+        </button>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-view-cockpit" class="pill-btn seg active" title="Sit in Driver Seat (1)">🚗 SEAT</button>
+        <button id="btn-view-drone" class="pill-btn seg" title="Launch / Watch Drone on Tablet (2)">🛸 DRONE</button>
+        <button id="btn-view-goggles" class="pill-btn seg" title="Put On Drone VR Glasses for 3D FPV (G)">🥽 VR GLASSES</button>
+        <button id="btn-enter-vr" class="pill-btn xr-btn" title="Enter Meta Quest 3 WebXR">🕶️ QUEST VR</button>
+        <button id="btn-mute" class="icon-btn" title="Toggle Audio">🔊</button>
+        <button id="btn-help" class="icon-btn" title="Controls & Help">?</button>
+      </div>
+    </header>
+
+    <!-- Ergonomic Pop-Up Touchscreen Tablet (Mirrors 1:1 with the 3D Handheld Tablet in your Cockpit!) -->
+    <section id="tablet-dock" class="tablet-dock" aria-label="Handheld Bridge Builder Tablet">
+      <div class="tablet-dock-bar">
+        <span class="tablet-dock-title">📱 HANDHELD TABLET — Classic Bridge Builder (Synced Live to 3D Windshield)</span>
+        <div class="tablet-dock-actions">
+          <button id="btn-tablet-pip" class="mini-btn" title="Toggle Live Drone Camera PiP on Tablet">🛸 PiP Feed</button>
+          <button id="btn-tablet-size" class="mini-btn" title="Resize Tablet">⤢ Size</button>
+          <button id="btn-tablet-hide" class="mini-btn" title="Lower Tablet to Lap (T)">✕ Lap</button>
+        </div>
+      </div>
+      <div class="tablet-screen-wrap">
+        <canvas id="tablet-mirror" width="1024" height="680"></canvas>
+        <canvas id="tablet-drone-pip" width="320" height="200" class="tablet-drone-pip hidden"></canvas>
+      </div>
+    </section>
+
+    <!-- Floating Drone Follow-Me & Vehicle Drive Control Bar (Always accessible even mid-drive!) -->
+    <aside id="control-strip" class="control-strip">
+      <div class="strip-group">
+        <span class="strip-label">VEHICLE</span>
+        <select id="select-vehicle" class="compact-select" title="Test Drive with ANY Vehicle Class!">
+          <option value="level">Level Default</option>
+          <option value="bicycle">🚲 E-Bike</option>
+          <option value="car">🚗 Compact Car</option>
+          <option value="pickup">🛻 4x4 Pickup</option>
+          <option value="sports">🏎️ Rally Sports</option>
+          <option value="bus">🚌 Tour Bus</option>
+          <option value="truck">🚚 Cargo Truck</option>
+          <option value="monster">🚙 Monster Truck</option>
+          <option value="semi">🚛 Heavy Semi</option>
+        </select>
+        <label class="toggle-chip" title="Toggle Manual Driving (W/S or Arrows) vs Auto-Drive">
+          <input type="checkbox" id="chk-manual-drive" />
+          <span>Manual Drive</span>
+        </label>
+        <div id="speed-pills" class="speed-pills" title="Physics Simulation Speed (Slow-Mo Collapse!)">
+          <button class="speed-btn" data-speed="0.25">0.25×</button>
+          <button class="speed-btn" data-speed="0.5">0.5×</button>
+          <button class="speed-btn active" data-speed="1">1×</button>
+          <button class="speed-btn" data-speed="2">2×</button>
+        </div>
+      </div>
+
+      <div class="strip-group" id="manual-pedals" style="display:none">
+        <button id="btn-rev" class="pedal-btn">◀ REV</button>
+        <button id="btn-brake" class="pedal-btn warn">■ BRAKE</button>
+        <button id="btn-gas" class="pedal-btn go">GAS ▶</button>
+      </div>
+
+      <div class="strip-group drone-follow-group">
+        <span class="strip-label">🛸 FOLLOW-ME VIEW</span>
+        <select id="select-follow-preset" class="compact-select" title="Drone Follow-Me Camera Viewpoint">
+          <option value="side_blueprint">Side Profile</option>
+          <option value="chase">Chase Cam</option>
+          <option value="under_bridge">Under Bridge</option>
+          <option value="front_low">Front Bumper</option>
+          <option value="helicopter">Helicopter</option>
+          <option value="free">Free Fly (WASD+QE)</option>
+        </select>
+        <label class="slider-chip" title="Orbit Azimuth Angle (works even while driving!)">
+          <span>Angle</span>
+          <input type="range" id="slider-az" min="-180" max="180" value="90" />
+        </label>
+        <label class="slider-chip" title="Camera Elevation (-35° under bridge to +75° overhead)">
+          <span>Elev</span>
+          <input type="range" id="slider-el" min="-35" max="75" value="10" />
+        </label>
+        <label class="slider-chip" title="Drone Distance">
+          <span>Dist</span>
+          <input type="range" id="slider-dist" min="5" max="44" value="18" />
+        </label>
+      </div>
+    </aside>
+
+    <!-- Live Result Banner (Victory or Dynamic Collapse Telemetry — never freezes collapse physics!) -->
+    <div id="outcome-banner" class="outcome-banner hidden">
+      <div class="outcome-card">
+        <div id="outcome-stars" class="outcome-stars">★★★</div>
+        <h2 id="outcome-title">BRIDGE CLEARED!</h2>
+        <p id="outcome-detail">Cost $6,078 / $9,000 • Peak Stress 24%</p>
+        <div class="outcome-actions">
+          <button id="btn-outcome-edit" class="pill-btn">📐 Back to Build</button>
+          <button id="btn-outcome-retry" class="pill-btn amber">↻ Replay Drive</button>
+          <button id="btn-outcome-next" class="pill-btn drive-btn">Next Level →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Modal: 50-Level 5-World Campaign & Sandbox Level Builder -->
+    <div id="modal-levels" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel wide">
+        <div class="modal-head">
+          <h2>🗺️ Campaign Map — 50 Levels Across 5 Worlds</h2>
+          <div class="modal-head-actions">
+            <button id="btn-open-sandbox" class="pill-btn primary">🛠️ Custom Map Editor</button>
+            <button class="icon-btn modal-close" data-close="modal-levels">✕</button>
+          </div>
+        </div>
+        <div id="world-tabs" class="world-tabs"></div>
+        <div id="level-grid" class="level-grid"></div>
+      </div>
+    </div>
+
+    <!-- Modal: FERS Structural FEM Solver & Engineering Helper -->
+    <div id="modal-solver" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <h2>⚡ FERS Structural FEM Solver & Helper</h2>
+          <button class="icon-btn modal-close" data-close="modal-solver">✕</button>
+        </div>
+        <p class="modal-sub">
+          Direct Stiffness Method (<code>K·u = F</code>) moving-load envelope analysis with axial, bending &amp; Euler buckling checks.
+        </p>
+        <div id="solver-audit-box" class="solver-audit-box">Running FEM analysis...</div>
+        <div class="solver-actions">
+          <button id="btn-solver-audit" class="pill-btn">🔍 Re-Run FEM Audit</button>
+          <button id="btn-solver-reinforce" class="pill-btn primary">🔧 Smart Reinforce My Bridge</button>
+          <button id="btn-solver-ghost" class="pill-btn">👻 Toggle Ghost Blueprint Hint</button>
+          <button id="btn-solver-autobuild" class="pill-btn amber">⚡ Auto-Build Verified Bridge</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Custom Sandbox Map Editor & Share Link -->
+    <div id="modal-sandbox" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <h2>🛠️ Sandbox Custom Map Editor</h2>
+          <button class="icon-btn modal-close" data-close="modal-sandbox">✕</button>
+        </div>
+        <form id="sandbox-form" class="sandbox-form">
+          <label>Map Name <input type="text" id="sb-name" value="Custom Canyon Span" /></label>
+          <label>Biome
+            <select id="sb-biome">
+              <option value="pine_valley">Pine Valley</option>
+              <option value="harbor_bay">Harbor Bay</option>
+              <option value="red_canyon">Red Rock Canyon</option>
+              <option value="alpine_glacier">Alpine Glacier</option>
+              <option value="neo_skyline">Neo Skyline</option>
+            </select>
+          </label>
+          <label>Gap Span (m): <span id="sb-span-val">20</span>m
+            <input type="range" id="sb-span" min="10" max="38" value="20" />
+          </label>
+          <label>Budget ($): <input type="number" id="sb-budget" value="28000" step="1000" min="5000" max="200000" /></label>
+          <label>Primary Vehicle
+            <select id="sb-veh1">
+              <option value="car">Compact Car</option>
+              <option value="bicycle">E-Bike</option>
+              <option value="pickup">4x4 Pickup</option>
+              <option value="sports">Rally Sports</option>
+              <option value="bus">Tour Bus</option>
+              <option value="truck">Cargo Truck</option>
+              <option value="monster">Monster Truck</option>
+              <option value="semi">Heavy Semi</option>
+            </select>
+          </label>
+          <label>Second Vehicle
+            <select id="sb-veh2">
+              <option value="none">None</option>
+              <option value="bicycle">E-Bike</option>
+              <option value="car">Compact Car</option>
+              <option value="pickup">4x4 Pickup</option>
+              <option value="sports">Rally Sports</option>
+              <option value="bus">Tour Bus</option>
+              <option value="truck">Cargo Truck</option>
+              <option value="monster">Monster Truck</option>
+              <option value="semi">Heavy Semi</option>
+            </select>
+          </label>
+          <label>River Piers
+            <select id="sb-piers">
+              <option value="0">0 (Open Span)</option>
+              <option value="1" selected>1 Center Pier</option>
+              <option value="2">2 Piers</option>
+            </select>
+          </label>
+          <label>Slope Elevation Diff (m): <span id="sb-slope-val">0</span>m
+            <input type="range" id="sb-slope" min="-4" max="4" value="0" />
+          </label>
+          <label class="inline-chk"><input type="checkbox" id="sb-towers" /> Suspension Towers</label>
+          <label class="inline-chk"><input type="checkbox" id="sb-boat" /> Passing Ship Clearance</label>
+          <div class="solver-actions">
+            <button type="submit" class="pill-btn drive-btn">🚀 Launch Custom Map</button>
+            <button type="button" id="btn-share-map" class="pill-btn primary">🔗 Copy Shareable URL</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: Controls & Quest 3 VR Guide -->
+    <div id="modal-help" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <h2>🎮 Bridge VR — Controls & Quest 3 XR Guide</h2>
+          <button class="icon-btn modal-close" data-close="modal-help">✕</button>
+        </div>
+        <div class="help-grid">
+          <div>
+            <h3>🕶️ Meta Quest 3 (WebXR)</h3>
+            <ul>
+              <li><strong>Touchscreen Tablet:</strong> Poke directly with your Quest 3 index finger OR aim controller laser &amp; pull trigger to drag beams from red anchor pins.</li>
+              <li><strong>Reposition Tablet:</strong> Squeeze Grip near the orange tablet bezel to move &amp; tilt it anywhere in your cockpit.</li>
+              <li><strong>Drone VR Glasses:</strong> Physically grab the glowing VR goggles off the passenger dashboard (or press <strong>Y</strong>) to jump straight into stereoscopic 3D Drone FPV!</li>
+              <li><strong>Thumbsticks:</strong> Left stick flies/orbits Drone (Left Trigger = Brake). Right stick orbits Drone / drives throttle. <strong>A</strong> = Drive/Stop, <strong>B</strong> = FERS Solver, <strong>X</strong> = Launch Drone.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>🖥️ Desktop &amp; Mobile</h3>
+            <ul>
+              <li><strong>Build on Tablet:</strong> Drag between red pins &amp; grid dots on the handheld tablet (press <code>T</code> to raise/lower tablet to your lap).</li>
+              <li><strong>Look Around Cockpit:</strong> Right-drag (or left-drag outside tablet) to look around your vehicle &amp; canyon.</li>
+              <li><strong>Drone &amp; VR Glasses:</strong> Press <code>1</code> Driver Seat, <code>2</code> Launch Drone / Tablet Feed, <code>G</code> Put On Drone VR Glasses (3D FPV).</li>
+              <li><strong>Drive &amp; Follow-Me:</strong> Press <code>Space</code> to Drive/Edit. Toggle <em>Manual Drive</em> to control gas/brake with <code>W/S</code> or <code>↑/↓</code>, and tweak Follow-Me sliders or fly with <code>WASD + Q/E</code> even mid-drive!</li>
+              <li><strong>Slow-Mo Collapse:</strong> Click <code>0.25×</code> or <code>0.5×</code> to watch beams buckle, shatter, and splash into the river!</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
